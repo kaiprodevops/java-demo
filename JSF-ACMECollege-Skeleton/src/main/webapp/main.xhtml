@@ -1,0 +1,862 @@
+<?xml version="1.0" encoding="ISO-8859-1" ?>
+<!DOCTYPE html>
+<html
+  lang="en"
+  xmlns="http://www.w3.org/1999/xhtml"
+  xmlns:h="http://xmlns.jcp.org/jsf/html"
+  xmlns:f="http://xmlns.jcp.org/jsf/core"
+  xmlns:a="http://xmlns.jcp.org/jsf/passthrough"
+  >
+
+  <f:metadata>
+    <f:viewAction action="#{mainController.loadData()}" phase="UPDATE_MODEL_VALUES" />
+  </f:metadata>
+
+  <h:head>
+    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>#{uiconsts['viewTitle']}</title>
+    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js" crossorigin="anonymous"></script>
+    <link href="https://use.fontawesome.com/releases/v5.12.0/css/all.css" type="text/css" rel="stylesheet" crossorigin="anonymous" />
+    <link href="https://unpkg.com/bootstrap@4.5.2/dist/css/bootstrap.min.css" type="text/css" rel="stylesheet"  crossorigin="anonymous" />
+    <script src="https://unpkg.com/bootstrap@4.5.2/dist/js/bootstrap.min.js" crossorigin="anonymous"></script>
+    
+    <style>
+      .table-hover tbody tr:hover td, .table-hover tbody tr:hover th {
+        background-color: #f0f0e0;
+      }
+      .table td {
+        position: relative;
+      }
+      .table td input {
+        position: absolute;
+        display: block;
+        top:0;
+        left:0;
+        height: 100% !important;
+        width: 100%;
+        border-radius: 0 !important;
+        border: 1px solid orange;
+        padding: 8px;
+        box-sizing: border-box;
+      }
+      .refreshFooter {
+        height: 100% !important;
+        display:block; 
+        text-align: center;
+      }
+      .placeholder-darkgray {
+       color: #a9a9a9
+      }
+    </style>
+  </h:head>
+  
+  <h:body>
+    <div class="container-fluid">
+    
+      <nav id="topbar" class="navbar navbar-light bg-light">
+        <div class="navbar-header">
+          <i class="navbar-brand fa fa-school fa-lg"/>
+          <h:outputText value="#{uiconsts['viewTitle']}"/>
+        </div>
+        <div class="navbar-header">
+          <h:panelGroup rendered="#{externalContext.userPrincipal eq null}">
+            <a href="#" data-toggle="modal" data-target="#loginModal"><span style="color: black;"><i class="fa fa-sign-in-alt" />&#160;#{uiconsts['signin']}</span></a>
+            <div id="loginModal" class="modal">
+              <h:form class="form" role="form" id="login">
+                <div class="modal-dialog">
+                  <div class="modal-content">
+                    <div class="modal-header">
+                      <h:outputText style="color: black;" escape="false" value="#{uiconsts['login']}" /> 
+                      <button type="button" class="close" data-dismiss="modal">&#8855;</button>
+                    </div>
+                    <div class="modal-body">
+                      <h:panelGroup cellpadding="2" cellspacing="1" class="input-group">
+                        <div class="input-group-prepend">
+                          <span class="input-group-text" id="username-addon"><i class="fa fa-edit fa-fw"/></span>
+                        </div>
+                        <h:inputText id="username" styleClass="form-control placeholder-darkgray"
+                          aria-describedby="username-addon" value="#{loginBean.username}" 
+                          a:placeholder="Username">
+                        </h:inputText>
+                        <h:message for="username" style="color:red" />
+                      </h:panelGroup>
+                      <h:panelGroup class="input-group">
+                        <div class="input-group-prepend">
+                          <span class="input-group-text" id="password-addon"><i class="fa fa-key fa-fw"/></span>
+                        </div>
+                        <br/>
+                        <h:inputSecret class="form-control placeholder-darkgray" aria-describedby="password-addon"
+                          a:placeholder="Password" value="#{loginBean.password}"
+                          id="password" />
+                      </h:panelGroup>
+                      <div class="form-group last text-right">
+                        <div class="col-sm-offset-3 col-sm-9">
+                          <h:commandButton class="btn btn-outline-dark" id="submit" value="#{uiconsts['login']}">
+                            <f:ajax execute="@form" render="@form" listener="#{loginBean.validateUsernamePassword()}" />
+                          </h:commandButton>
+                        </div>
+                      </div>
+                      <h:messages globalOnly="true" style="color:red" />
+                    </div>
+                  </div>
+                </div>
+              </h:form>
+            </div>
+          </h:panelGroup>
+          <h:panelGroup rendered="#{externalContext.userPrincipal ne null}"> 
+            <div class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" style="color: black;" href="#" id="userDropdown" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                <h:panelGroup class="fa #{request.isUserInRole('ADMIN_ROLE') ? 'fa-user-cog': 'fa-user-circle'}">
+                 <h:outputText value=" Welcome #{externalContext.userPrincipal.name}"/> 
+                </h:panelGroup>
+              </a>
+              <div class="dropdown-menu" aria-labelledby="userDropdown">
+                <div class="dropdown-item">
+                  <h:form id="logout">
+                    <h:commandButton action="#{loginBean.logout()}" value="#{uiconsts['signout']}" />
+                  </h:form>
+                </div>
+              </div>
+            </div>
+          </h:panelGroup>
+        </div>
+      </nav>
+      
+      <footer class="footer fixed-bottom bg-light text-center">
+        <h:outputText class="text-muted credit" value="Brought to you by #{uiconsts['footer']} (v#{uiconsts['version']})"/>
+      </footer>  
+
+      <div id="main" role="main" class="main col-12">
+      
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null)}">
+          <h:form id="chooseOption">
+            <h:selectOneMenu id="choose_option" styleClass="form-control placeholder-darkgray"
+			  aria-describedby="option-addon"
+			  validatorMessage="#{uiconsts['choose_option']}"
+			  value="#{mainController.optionChosen}">
+			  <f:selectItem itemLabel="#{uiconsts['option_label']}" itemDisabled="true" />
+     		  <f:selectItems value="#{mainController.options}"/>
+			</h:selectOneMenu>
+            <h:commandButton value="#{uiconsts['submitLabel']}" action="#{mainController.submitForm()}" /> 
+          </h:form>
+        </h:panelGroup>
+      
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Student Management')}"> 
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="addStudent">
+              <h:commandLink action="#{studentController.toggleAdding()}">
+                <i class="fa fa-user-plus" />&#xa0;<h:outputText value="#{uiconsts['addStudentTitle']}" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{studentController.adding}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="firstName-addon"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_firstName" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="firstName-addon"
+                      validatorMessage="#{uiconsts['enter_valid_string']}" value="#{newStudent.firstName}"
+                      a:placeholder="#{uiconsts['columnLabel_FirstName']}">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_firstName" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="lastName-addon"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_lastName" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="lastName-addon"
+                      validatorMessage="#{uiconsts['enter_valid_string']}"
+                      value="#{newStudent.lastName}" a:placeholder="#{uiconsts['columnLabel_LastName']}">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_lastName" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="email-addon"><i class="fa fa-envelope fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_email" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="email-addon"
+                      validatorMessage="#{uiconsts['enter_valid_email']}"
+                      value="#{newStudent.email}" a:placeholder="#{uiconsts['columnLabel_Email']}">
+                      <f:validateRegex pattern=".+@.+" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_email" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text" id="phone-addon"><i class="fa fa-phone fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_phone" styleClass="form-control placeholder-darkgray"
+                      aria-describedby="phone-addon"
+                      validatorMessage="#{uiconsts['enter_valid_string']}"
+                      value="#{newStudent.phone}" a:placeholder="#{uiconsts['columnLabel_Phone']}">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_phone" style="color:red" />
+  			      <h:panelGroup class="input-group">
+			        <div class="input-group-prepend">
+				      <span class="input-group-text" id="program-addon"><i
+				        class="fas fa-book fa-fw" />
+				      </span>
+				    </div>
+				    <h:selectOneMenu id="new_program" styleClass="form-control placeholder-darkgray"
+				      aria-describedby="program-addon"
+				      validatorMessage="#{uiconsts['enter_valid_string']}"
+				      value="#{newStudent.program}">
+				      <f:selectItem itemLabel="#{uiconsts['columnLabel_Program']}" itemDisabled="true" />
+     			      <f:selectItems value="#{studentController.programs}"/>
+				    </h:selectOneMenu>
+			      </h:panelGroup>
+                </h:panelGrid>
+                <h:panelGrid id="actions" columns="2" cellpadding="10">
+                  <h:commandLink action="#{newStudent.addStudent()}" rendered="#{studentController.adding}">
+                    <i class="fa fa-user-plus fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{studentController.toggleAdding()}" immediate="true" 
+                    rendered="#{studentController.adding}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:form id="studentList">
+            <h:panelGroup rendered="#{externalContext.userPrincipal ne null}" >
+              <h:dataTable value="#{studentController.students}" var="student"
+                styleClass="table table-striped table-bordered table-hover"
+                headerClass="thead-light"
+                captionClass="text-center">
+                <h:column styleClass="width: 5%;">
+                  <f:facet name="header">#{uiconsts['columnLabel_Id']}</f:facet>
+                  <h:outputText value="#{student.id}" style="color:#000;" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_FirstName']}</f:facet>
+                  <h:outputText value="#{student.firstName}" rendered="#{not student.editable}" />
+                  <h:inputText id="firstName_editable" size="12" validatorMessage="#{uiconsts['enter_valid_string']}"
+                    value="#{student.firstName}" rendered="#{student.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="firstName_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_LastName']}</f:facet>
+                  <h:outputText value="#{student.lastName}" rendered="#{not student.editable}" />
+                  <h:inputText id="lastName_editable" size="12" validatorMessage="#{uiconsts['enter_valid_string']}"
+                    value="#{student.lastName}" rendered="#{student.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="lastName_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_Email']}</f:facet>
+                  <h:outputText value="#{student.email}" rendered="#{not student.editable}" />
+                  <h:inputText id="email_editable" size="12" validatorMessage="#{uiconsts['enter_valid_email']}"
+                    value="#{student.email}" rendered="#{student.editable}">
+                    <f:validateRegex pattern=".+@.+" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="email_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_Phone']}</f:facet>
+                  <h:outputText value="#{student.phone}" rendered="#{not student.editable}" />
+                  <h:inputText id="phone_editable" size="12" validatorMessage="#{uiconsts['enter_valid_string']}"
+                    value="#{student.phone}" rendered="#{student.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="phone_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">#{uiconsts['columnLabel_Program']}</f:facet>
+                  <h:outputText value="#{student.program}" rendered="#{not student.editable}" />
+ 			      <h:selectOneMenu id="program_editable"
+				    validatorMessage="#{uiconsts['enter_valid_string']}"
+				    value="#{student.program}" rendered="#{student.editable}">
+     			    <f:selectItems value="#{studentController.programs}"/>
+			      </h:selectOneMenu>
+                  <br/>
+                  <h:message for="program_editable" style="color:red" />
+                </h:column>
+                <h:column rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+                  <f:facet name="header">#{uiconsts['columnLabel_Action']}</f:facet>
+                  <h:commandLink action="#{studentController.editStudent(student)}" rendered="#{not student.editable}">
+                    <i class="fa fa-edit fa-fw" />&#xa0;<h:outputText value="#{uiconsts['editLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{studentController.updateStudent(student)}" rendered="#{student.editable}">
+                    <i class="fa fa-save fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{studentController.cancelUpdate(student)}" immediate="true"
+                    rendered="#{student.editable}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:panelGroup rendered="#{not student.editable}">
+                    <a href="#" data-toggle="modal" data-target="#removeStudentModal#{student.id}"><span class="fa fa-trash fa-fw" style="color:red" />&#xa0;<h:outputText value="#{uiconsts['deleteLabel']}" /></a>
+                    <div class="modal fade" tabindex="-1" role="dialog" id="removeStudentModal#{student.id}">
+                      <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                          <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&#8855;</span></button>
+                          </div>
+                          <div class="modal-body">
+                            <p>#{uiconsts['russ']} (#{student.id})</p>
+                          </div>
+                          <div class="modal-footer">
+                            <div class="form-group last text-right">
+                              <button type="button" class="btn btn-outline-default" data-dismiss="modal">#{uiconsts['cancelLabel']}</button>
+                              <h:panelGroup>
+                                <button type="button" class="btn btn-outline-dark" data-dismiss="modal">#{uiconsts['deleteLabel']}
+                                  <f:ajax event="click" listener="#{studentController.deleteStudent(student.id)}" render="@form :studentList"/>
+                                </button>
+                              </h:panelGroup>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>        
+                  </h:panelGroup>
+                </h:column>
+              </h:dataTable>
+              <h:panelGroup class="refreshFooter">
+                <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{studentController.refreshStudentForm()}" /> 
+              </h:panelGroup>
+            </h:panelGroup>
+          </h:form>
+          <h:messages globalOnly="true" layout="table" styleClass="alert alert-danger"/>
+        </h:panelGroup>
+
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Course Management')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="addCourse">
+              <h:commandLink action="#{courseController.toggleAdding()}">
+                <i class="fa fa-plus" />&#xa0;<h:outputText value="Add Course" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{courseController.adding}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_courseCode" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid course code" value="#{newCourse.courseCode}"
+                      a:placeholder="Course Code">
+                      <f:validateLength minimum="1" maximum="10" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_courseCode" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_courseTitle" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid course title"
+                      value="#{newCourse.courseTitle}" a:placeholder="Course Title">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_courseTitle" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="number" id="new_creditUnits" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid credit units"
+                      value="#{newCourse.creditUnits}" a:placeholder="Credit Units">
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_creditUnits" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="number" id="new_online" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter 0 or 1"
+                      value="#{newCourse.online}" a:placeholder="Online (0 or 1)">
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_online" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid columns="2" cellpadding="10">
+                  <h:commandLink action="#{newCourse.addCourse()}" rendered="#{courseController.adding}">
+                    <i class="fa fa-plus fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{courseController.toggleAdding()}" immediate="true" 
+                    rendered="#{courseController.adding}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:form id="courseList">
+            <h:panelGroup rendered="#{externalContext.userPrincipal ne null}">
+              <h:dataTable value="#{courseController.courses}" var="course"
+                styleClass="table table-striped table-bordered table-hover"
+                headerClass="thead-light">
+                <h:column>
+                  <f:facet name="header">ID</f:facet>
+                  <h:outputText value="#{course.id}" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Course Code</f:facet>
+                  <h:outputText value="#{course.courseCode}" rendered="#{not course.editable}" />
+                  <h:inputText id="courseCode_editable" size="10" value="#{course.courseCode}" rendered="#{course.editable}">
+                    <f:validateLength minimum="1" maximum="10" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="courseCode_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Course Title</f:facet>
+                  <h:outputText value="#{course.courseTitle}" rendered="#{not course.editable}" />
+                  <h:inputText id="courseTitle_editable" size="20" value="#{course.courseTitle}" rendered="#{course.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="courseTitle_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Credit Units</f:facet>
+                  <h:outputText value="#{course.creditUnits}" rendered="#{not course.editable}" />
+                  <h:inputText id="creditUnits_editable" size="5" value="#{course.creditUnits}" rendered="#{course.editable}" />
+                  <br/>
+                  <h:message for="creditUnits_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Online</f:facet>
+                  <h:outputText value="#{course.online}" rendered="#{not course.editable}" />
+                  <h:inputText id="online_editable" size="5" value="#{course.online}" rendered="#{course.editable}" />
+                  <br/>
+                  <h:message for="online_editable" style="color:red" />
+                </h:column>
+                <h:column rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+                  <f:facet name="header">Action</f:facet>
+                  <h:commandLink action="#{courseController.editCourse(course)}" rendered="#{not course.editable}">
+                    <i class="fa fa-edit fa-fw" />&#xa0;<h:outputText value="#{uiconsts['editLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{courseController.updateCourse(course)}" rendered="#{course.editable}">
+                    <i class="fa fa-save fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{courseController.cancelUpdate(course)}" immediate="true"
+                    rendered="#{course.editable}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:panelGroup rendered="#{not course.editable}">
+                    <a href="#" data-toggle="modal" data-target="#removeCourseModal#{course.id}"><span class="fa fa-trash fa-fw" style="color:red" />&#xa0;<h:outputText value="#{uiconsts['deleteLabel']}" /></a>
+                    <div class="modal fade" tabindex="-1" role="dialog" id="removeCourseModal#{course.id}">
+                      <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                          <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal">&#8855;</button>
+                          </div>
+                          <div class="modal-body">
+                            <p>Delete course #{course.id}?</p>
+                          </div>
+                          <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-default" data-dismiss="modal">#{uiconsts['cancelLabel']}</button>
+                            <h:panelGroup>
+                              <button type="button" class="btn btn-outline-dark" data-dismiss="modal">#{uiconsts['deleteLabel']}
+                                <f:ajax event="click" listener="#{courseController.deleteCourse(course.id)}" render="@form :courseList"/>
+                              </button>
+                            </h:panelGroup>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </h:panelGroup>
+                </h:column>
+              </h:dataTable>
+              <h:panelGroup class="refreshFooter">
+                <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{courseController.refreshCourseForm()}" />
+              </h:panelGroup>
+            </h:panelGroup>
+          </h:form>
+        </h:panelGroup>
+
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Professor Management')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="addProfessor">
+              <h:commandLink action="#{professorController.toggleAdding()}">
+                <i class="fa fa-plus" />&#xa0;<h:outputText value="Add Professor" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{professorController.adding}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_prof_firstName" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid first name" value="#{newProfessor.firstName}"
+                      a:placeholder="First Name">
+                      <f:validateLength minimum="1" maximum="50" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_prof_firstName" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_prof_lastName" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid last name"
+                      value="#{newProfessor.lastName}" a:placeholder="Last Name">
+                      <f:validateLength minimum="1" maximum="50" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_prof_lastName" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-graduation-cap fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_degree" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid degree"
+                      value="#{newProfessor.degree}" a:placeholder="Degree">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_degree" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid columns="2" cellpadding="10">
+                  <h:commandLink action="#{newProfessor.addProfessor()}" rendered="#{professorController.adding}">
+                    <i class="fa fa-plus fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{professorController.toggleAdding()}" immediate="true" 
+                    rendered="#{professorController.adding}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:form id="professorList">
+            <h:panelGroup rendered="#{externalContext.userPrincipal ne null}">
+              <h:dataTable value="#{professorController.professors}" var="professor"
+                styleClass="table table-striped table-bordered table-hover"
+                headerClass="thead-light">
+                <h:column>
+                  <f:facet name="header">ID</f:facet>
+                  <h:outputText value="#{professor.id}" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">First Name</f:facet>
+                  <h:outputText value="#{professor.firstName}" rendered="#{not professor.editable}" />
+                  <h:inputText id="prof_firstName_editable" size="12" value="#{professor.firstName}" rendered="#{professor.editable}">
+                    <f:validateLength minimum="1" maximum="50" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="prof_firstName_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Last Name</f:facet>
+                  <h:outputText value="#{professor.lastName}" rendered="#{not professor.editable}" />
+                  <h:inputText id="prof_lastName_editable" size="12" value="#{professor.lastName}" rendered="#{professor.editable}">
+                    <f:validateLength minimum="1" maximum="50" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="prof_lastName_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Degree</f:facet>
+                  <h:outputText value="#{professor.degree}" rendered="#{not professor.editable}" />
+                  <h:inputText id="degree_editable" size="15" value="#{professor.degree}" rendered="#{professor.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="degree_editable" style="color:red" />
+                </h:column>
+                <h:column rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+                  <f:facet name="header">Action</f:facet>
+                  <h:commandLink action="#{professorController.editProfessor(professor)}" rendered="#{not professor.editable}">
+                    <i class="fa fa-edit fa-fw" />&#xa0;<h:outputText value="#{uiconsts['editLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{professorController.updateProfessor(professor)}" rendered="#{professor.editable}">
+                    <i class="fa fa-save fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{professorController.cancelUpdate(professor)}" immediate="true"
+                    rendered="#{professor.editable}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:panelGroup rendered="#{not professor.editable}">
+                    <a href="#" data-toggle="modal" data-target="#removeProfessorModal#{professor.id}"><span class="fa fa-trash fa-fw" style="color:red" />&#xa0;<h:outputText value="#{uiconsts['deleteLabel']}" /></a>
+                    <div class="modal fade" tabindex="-1" role="dialog" id="removeProfessorModal#{professor.id}">
+                      <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                          <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal">&#8855;</button>
+                          </div>
+                          <div class="modal-body">
+                            <p>Delete professor #{professor.id}?</p>
+                          </div>
+                          <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-default" data-dismiss="modal">#{uiconsts['cancelLabel']}</button>
+                            <h:panelGroup>
+                              <button type="button" class="btn btn-outline-dark" data-dismiss="modal">#{uiconsts['deleteLabel']}
+                                <f:ajax event="click" listener="#{professorController.deleteProfessor(professor.id)}" render="@form :professorList"/>
+                              </button>
+                            </h:panelGroup>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </h:panelGroup>
+                </h:column>
+              </h:dataTable>
+              <h:panelGroup class="refreshFooter">
+                <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{professorController.refreshProfessorForm()}" />
+              </h:panelGroup>
+            </h:panelGroup>
+          </h:form>
+        </h:panelGroup>
+
+        
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Student Club Management')}">
+          <h:panelGroup rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+            <h:form id="addStudentClub">
+              <h:commandLink action="#{studentClubController.toggleAdding()}">
+                <i class="fa fa-plus" />&#xa0;<h:outputText value="Add Student Club" />
+              </h:commandLink>
+              <h:panelGroup rendered="#{studentClubController.adding}">
+                <h:panelGrid columns="2" cellpadding="2" cellspacing="1">
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputText type="text" id="new_club_name" style="width: 50em;" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid club name" value="#{newStudentClub.name}"
+                      a:placeholder="Club Name">
+                      <f:validateLength minimum="1" maximum="100" />
+                    </h:inputText>
+                  </h:panelGroup>
+                  <h:message for="new_club_name" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <div class="input-group-prepend">
+                      <span class="input-group-text"><i class="fa fa-edit fa-fw"/></span>
+                    </div>
+                    <h:inputTextarea id="new_club_desc" styleClass="form-control placeholder-darkgray"
+                      validatorMessage="Enter valid description"
+                      value="#{newStudentClub.description}" a:placeholder="Description">
+                      <f:validateLength minimum="0" maximum="500" />
+                    </h:inputTextarea>
+                  </h:panelGroup>
+                  <h:message for="new_club_desc" style="color:red" />
+                  <h:panelGroup class="input-group">
+                    <h:selectBooleanCheckbox id="new_isAcademic" value="#{newStudentClub.isAcademic}" />
+                    <h:outputLabel for="new_isAcademic" value=" Is Academic" />
+                  </h:panelGroup>
+                  <h:message for="new_isAcademic" style="color:red" />
+                </h:panelGrid>
+                <h:panelGrid columns="2" cellpadding="10">
+                  <h:commandLink action="#{newStudentClub.addStudentClub()}" rendered="#{studentClubController.adding}">
+                    <i class="fa fa-plus fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  <h:commandLink action="#{studentClubController.toggleAdding()}" immediate="true" 
+                    rendered="#{studentClubController.adding}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText class="text-primary" value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                </h:panelGrid>
+              </h:panelGroup>
+            </h:form>
+            <br/>
+          </h:panelGroup>
+          <h:form id="studentClubList">
+            <h:panelGroup rendered="#{externalContext.userPrincipal ne null}">
+              <h:dataTable value="#{studentClubController.studentClubs}" var="club"
+                styleClass="table table-striped table-bordered table-hover"
+                headerClass="thead-light">
+                <h:column>
+                  <f:facet name="header">ID</f:facet>
+                  <h:outputText value="#{club.id}" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Name</f:facet>
+                  <h:outputText value="#{club.name}" rendered="#{not club.editable}" />
+                  <h:inputText id="club_name_editable" size="15" value="#{club.name}" rendered="#{club.editable}">
+                    <f:validateLength minimum="1" maximum="100" />
+                  </h:inputText>
+                  <br/>
+                  <h:message for="club_name_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Description</f:facet>
+                  <h:outputText value="#{club.desc}" rendered="#{not club.editable}" />
+                  <h:inputTextarea id="club_desc_editable" rows="2" cols="20" value="#{club.desc}" rendered="#{club.editable}">
+                    <f:validateLength minimum="0" maximum="500" />
+                  </h:inputTextarea>
+                  <br/>
+                  <h:message for="club_desc_editable" style="color:red" />
+                </h:column>
+                <h:column>
+                  <f:facet name="header">Academic</f:facet>
+                  <h:outputText value="#{club.academic ? 'Yes' : 'No'}" rendered="#{not club.editable}" />
+                  <h:selectBooleanCheckbox id="club_academic_editable" value="#{club.academic}" rendered="#{club.editable}" />
+                  <br/>
+                  <h:message for="club_academic_editable" style="color:red" />
+                </h:column>
+                <h:column rendered="#{request.isUserInRole('ADMIN_ROLE')}">
+                  <f:facet name="header">Action</f:facet>
+                  <h:commandLink action="#{studentClubController.editStudentClub(club)}" rendered="#{not club.editable}">
+                    <i class="fa fa-edit fa-fw" />&#xa0;<h:outputText value="#{uiconsts['editLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{studentClubController.updateStudentClub(club)}" rendered="#{club.editable}">
+                    <i class="fa fa-save fa-fw" />&#xa0;<h:outputText class="text-success" value="#{uiconsts['submitLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:commandLink action="#{studentClubController.cancelUpdate(club)}" immediate="true"
+                    rendered="#{club.editable}">
+                    <i class="fa fa-undo fa-fw" />&#xa0;<h:outputText value="#{uiconsts['cancelLabel']}" />
+                  </h:commandLink>
+                  &#xa0;
+                  <h:panelGroup rendered="#{not club.editable}">
+                    <a href="#" data-toggle="modal" data-target="#removeClubModal#{club.id}"><span class="fa fa-trash fa-fw" style="color:red" />&#xa0;<h:outputText value="#{uiconsts['deleteLabel']}" /></a>
+                    <div class="modal fade" tabindex="-1" role="dialog" id="removeClubModal#{club.id}">
+                      <div class="modal-dialog" role="document">
+                        <div class="modal-content">
+                          <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal">&#8855;</button>
+                          </div>
+                          <div class="modal-body">
+                            <p>Delete club #{club.id}?</p>
+                          </div>
+                          <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-default" data-dismiss="modal">#{uiconsts['cancelLabel']}</button>
+                            <h:panelGroup>
+                              <button type="button" class="btn btn-outline-dark" data-dismiss="modal">#{uiconsts['deleteLabel']}
+                                <f:ajax event="click" listener="#{studentClubController.deleteStudentClub(club.id)}" render="@form :studentClubList"/>
+                              </button>
+                            </h:panelGroup>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </h:panelGroup>
+                </h:column>
+              </h:dataTable>
+              <h:panelGroup class="refreshFooter">
+                <h:commandButton value="#{uiconsts['refreshButtonLabel']}" action="#{studentClubController.refreshStudentClubForm()}" />
+              </h:panelGroup>
+            </h:panelGroup>
+          </h:form>
+        </h:panelGroup>
+
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Course Registration')}">
+          <h:form id="courseRegistrationForm">
+            <h3>Register Student for Course</h3>
+            <h:panelGrid columns="2" cellpadding="5">
+              <h:outputLabel for="reg_student" value="Student:" />
+              <h:selectOneMenu id="reg_student" value="#{courseRegistrationController.selectedStudentId}" required="true">
+                <f:selectItem itemLabel="Select Student" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{studentController.students}" var="s" itemLabel="#{s.firstName} #{s.lastName}" itemValue="#{s.id}" />
+              </h:selectOneMenu>
+              
+              <h:outputLabel for="reg_course" value="Course:" />
+              <h:selectOneMenu id="reg_course" value="#{courseRegistrationController.selectedCourseId}" required="true">
+                <f:selectItem itemLabel="Select Course" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{courseController.courses}" var="c" itemLabel="#{c.courseCode} - #{c.courseTitle}" itemValue="#{c.id}" />
+              </h:selectOneMenu>
+              
+              <h:outputLabel for="reg_year" value="Year:" />
+              <h:inputText id="reg_year" value="#{courseRegistrationController.year}" required="true" />
+              
+              <h:outputLabel for="reg_semester" value="Semester:" />
+              <h:inputText id="reg_semester" value="#{courseRegistrationController.semester}" required="true" />
+            </h:panelGrid>
+            <h:commandButton value="Register" action="#{courseRegistrationController.registerStudentForCourse()}" styleClass="btn btn-primary" />
+          </h:form>
+        </h:panelGroup>
+
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Assign Professor')}">
+          <h:form id="assignProfessorForm">
+            <h3>Assign Professor to Course Registration</h3>
+            <h:panelGrid columns="2" cellpadding="5">
+              <h:outputLabel for="ap_student" value="Student:" />
+              <h:selectOneMenu id="ap_student" value="#{courseRegistrationController.selectedStudentId}" required="true">
+                <f:selectItem itemLabel="Select Student" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{studentController.students}" var="s" itemLabel="#{s.firstName} #{s.lastName}" itemValue="#{s.id}" />
+              </h:selectOneMenu>
+              
+              <h:outputLabel for="ap_course" value="Course:" />
+              <h:selectOneMenu id="ap_course" value="#{courseRegistrationController.selectedCourseId}" required="true">
+                <f:selectItem itemLabel="Select Course" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{courseController.courses}" var="c" itemLabel="#{c.courseCode} - #{c.courseTitle}" itemValue="#{c.id}" />
+              </h:selectOneMenu>
+              
+              <h:outputLabel for="ap_professor" value="Professor:" />
+              <h:selectOneMenu id="ap_professor" value="#{courseRegistrationController.selectedProfessorId}" required="true">
+                <f:selectItem itemLabel="Select Professor" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{professorController.professors}" var="p" itemLabel="#{p.firstName} #{p.lastName}" itemValue="#{p.id}" />
+              </h:selectOneMenu>
+            </h:panelGrid>
+            <h:commandButton value="Assign Professor" action="#{courseRegistrationController.assignProfessor()}" styleClass="btn btn-primary" />
+          </h:form>
+        </h:panelGroup>
+
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Assign Grade')}">
+          <h:form id="assignGradeForm">
+            <h3>Assign Grade to Course Registration</h3>
+            <h:panelGrid columns="2" cellpadding="5">
+              <h:outputLabel for="ag_student" value="Student:" />
+              <h:selectOneMenu id="ag_student" value="#{courseRegistrationController.selectedStudentId}" required="true">
+                <f:selectItem itemLabel="Select Student" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{studentController.students}" var="s" itemLabel="#{s.firstName} #{s.lastName}" itemValue="#{s.id}" />
+              </h:selectOneMenu>
+              
+              <h:outputLabel for="ag_course" value="Course:" />
+              <h:selectOneMenu id="ag_course" value="#{courseRegistrationController.selectedCourseId}" required="true">
+                <f:selectItem itemLabel="Select Course" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{courseController.courses}" var="c" itemLabel="#{c.courseCode} - #{c.courseTitle}" itemValue="#{c.id}" />
+              </h:selectOneMenu>
+              
+              <h:outputLabel for="ag_grade" value="Letter Grade:" />
+              <h:selectOneMenu id="ag_grade" value="#{courseRegistrationController.letterGrade}" required="true">
+                <f:selectItem itemLabel="Select Grade" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{courseRegistrationController.letterGrades}" />
+              </h:selectOneMenu>
+            </h:panelGrid>
+            <h:commandButton value="Assign Grade" action="#{courseRegistrationController.assignGrade()}" styleClass="btn btn-primary" />
+          </h:form>
+        </h:panelGroup>
+
+        <h:panelGroup rendered="#{(externalContext.userPrincipal ne null) and (mainController.optionChosen == 'Club Membership Registration')}">
+          <h:form id="clubMembershipForm">
+            <h3>Register Student for Club</h3>
+            <h:panelGrid columns="2" cellpadding="5">
+              <h:outputLabel for="cm_student" value="Student:" />
+              <h:selectOneMenu id="cm_student" value="#{studentClubController.selectedStudentId}" required="true">
+                <f:selectItem itemLabel="Select Student" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{studentController.students}" var="s" itemLabel="#{s.firstName} #{s.lastName}" itemValue="#{s.id}" />
+              </h:selectOneMenu>
+              
+              <h:outputLabel for="cm_club" value="Club:" />
+              <h:selectOneMenu id="cm_club" value="#{studentClubController.selectedClubId}" required="true">
+                <f:selectItem itemLabel="Select Club" itemValue="#{null}" noSelectionOption="true" />
+                <f:selectItems value="#{studentClubController.studentClubs}" var="club" itemLabel="#{club.name}" itemValue="#{club.id}" />
+              </h:selectOneMenu>
+            </h:panelGrid>
+            <h:commandButton value="Register for Club" action="#{studentClubController.addStudentToClub()}" styleClass="btn btn-primary" />
+          </h:form>
+        </h:panelGroup>
+
+      </div>
+    </div>
+  </h:body>
+</html>

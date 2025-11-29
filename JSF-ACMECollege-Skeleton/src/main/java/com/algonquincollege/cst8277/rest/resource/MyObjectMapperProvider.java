@@ -1,0 +1,50 @@
+/********************************************************************************************************
+ * File:  MyObjectMapperProvider.java
+ * Course Materials CST 8277
+ * 
+ * @author Teddy Yap
+ * @author Mike Norman
+ *
+ *
+ * Note:  Students do NOT need to change anything in this class.
+ */
+package com.algonquincollege.cst8277.rest.resource;
+
+import jakarta.ws.rs.ext.ContextResolver;
+import jakarta.ws.rs.ext.Provider;
+
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.fasterxml.jackson.jakarta.rs.json.JacksonJsonProvider;
+
+@Provider
+public class MyObjectMapperProvider extends JacksonJsonProvider implements ContextResolver<ObjectMapper> {
+    
+    static ObjectMapper defaultObjectMapper;
+    static {
+        defaultObjectMapper = new ObjectMapper()
+            .registerModule(new JavaTimeModule())
+            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+            .configure(SerializationFeature.FAIL_ON_EMPTY_BEANS, false)
+            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        
+        // Register StudentClub subtypes for proper polymorphic serialization/deserialization
+        defaultObjectMapper.registerSubtypes(
+            new com.fasterxml.jackson.databind.jsontype.NamedType(
+                com.algonquincollege.cst8277.entity.Academic.class, "academic"),
+            new com.fasterxml.jackson.databind.jsontype.NamedType(
+                com.algonquincollege.cst8277.entity.NonAcademic.class, "non_academic")
+        );
+    }
+    
+    public MyObjectMapperProvider() {
+        super(defaultObjectMapper);
+    }
+    
+    public ObjectMapper getContext(Class<?> type) {
+            return defaultObjectMapper;
+    }
+    
+}
